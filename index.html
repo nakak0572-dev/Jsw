@@ -1,0 +1,493 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>どうぶつ神経衰弱バトル</title>
+<style>
+:root {
+  --bg:#f2f7ff;
+  --primary:#526fc5;
+  --accent:#ffb84d;
+  --text:#34415e;
+  --card:#fff;
+}
+* {box-sizing:border-box}
+body {
+  margin:0;
+  min-height:100vh;
+  background:linear-gradient(135deg,#e8f1ff,#fff2e6);
+  font-family:"Arial","Hiragino Kaku Gothic ProN",sans-serif;
+  color:var(--text);
+}
+header {
+  text-align:center;
+  padding:22px 12px 10px;
+}
+header h1 {
+  font-size:clamp(23px,5vw,34px);
+  margin:5px 0;
+  color:#455eaa;
+}
+header p {font-size:13px;color:#7785a3}
+.container {
+  max-width:650px;
+  margin:auto;
+  padding:12px;
+}
+.scoreboard {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:12px;
+  margin:15px 0;
+}
+.player {
+  background:white;
+  border:3px solid transparent;
+  border-radius:16px;
+  padding:13px 8px;
+  text-align:center;
+  box-shadow:0 4px 10px #62739b18;
+  transition:.2s;
+}
+.player.active {
+  border-color:#ffb84d;
+  background:#fffaf0;
+  transform:translateY(-3px);
+}
+.player-name {font-weight:bold;font-size:14px}
+.score {
+  font-size:34px;
+  font-weight:bold;
+  color:#526fc5;
+}
+.turn {
+  font-size:11px;
+  color:#e39432;
+  font-weight:bold;
+}
+.info {
+  background:#ffffffc9;
+  border-radius:14px;
+  padding:13px;
+  text-align:center;
+  margin-bottom:14px;
+  font-size:14px;
+  line-height:1.8;
+}
+#message {
+  font-weight:bold;
+  color:#5369b4;
+  font-size:16px;
+}
+.stats {
+  display:flex;
+  justify-content:center;
+  gap:20px;
+  font-size:12px;
+  color:#71809b;
+  margin-top:6px;
+}
+.board {
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:9px;
+  perspective:1000px;
+}
+.card {
+  aspect-ratio:1/1.12;
+  position:relative;
+  cursor:pointer;
+  border:0;
+  padding:0;
+  background:transparent;
+  perspective:600px;
+  -webkit-tap-highlight-color:transparent;
+}
+.card-inner {
+  position:absolute;
+  inset:0;
+  transform-style:preserve-3d;
+  transition:transform .45s;
+}
+.card.flipped .card-inner,
+.card.matched .card-inner {
+  transform:rotateY(180deg);
+}
+.card-face {
+  position:absolute;
+  inset:0;
+  border-radius:13px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  backface-visibility:hidden;
+  box-shadow:0 3px 7px #52608025;
+}
+.card-back {
+  background:linear-gradient(145deg,#6686db,#4059a8);
+  color:white;
+  font-size:clamp(23px,5vw,35px);
+  border:3px solid white;
+  outline:2px solid #8ca4e6;
+}
+.card-back::after {
+  content:"★";
+  position:absolute;
+  color:#ffe5a2;
+  font-size:12px;
+  bottom:8px;
+}
+.card-front {
+  background:white;
+  border:2px solid #e0e8f8;
+  transform:rotateY(180deg);
+  font-size:clamp(28px,6vw,48px);
+  flex-direction:column;
+}
+.card-front small {
+  font-size:9px;
+  margin-top:3px;
+  color:#7b88a1;
+}
+.card.matched .card-front {
+  background:#e5f8e8;
+  border-color:#75c68c;
+}
+.card:disabled {cursor:default}
+.controls {
+  display:flex;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:10px;
+  margin:20px 0;
+}
+button.control {
+  border:0;
+  border-radius:30px;
+  padding:12px 22px;
+  background:#526fc5;
+  color:white;
+  font-weight:bold;
+  box-shadow:0 4px 8px #526fc533;
+}
+button.control.secondary {
+  background:white;
+  color:#526fc5;
+  border:1px solid #b8c8ed;
+}
+button:focus-visible {
+  outline:3px solid #ffb84d;
+  outline-offset:3px;
+}
+.overlay {
+  position:fixed;
+  inset:0;
+  background:#1f294dcc;
+  display:none;
+  justify-content:center;
+  align-items:center;
+  padding:20px;
+  z-index:10;
+}
+.overlay.show {display:flex}
+.result-box {
+  background:white;
+  border-radius:24px;
+  padding:30px 20px;
+  max-width:350px;
+  width:100%;
+  text-align:center;
+  box-shadow:0 10px 40px #0003;
+}
+.result-box h2 {color:#526fc5}
+.winner {font-size:50px;margin:15px}
+.result-score {
+  font-size:18px;
+  line-height:2;
+}
+footer {
+  text-align:center;
+  font-size:11px;
+  color:#9aa4b9;
+  padding:20px;
+}
+@media(max-width:400px) {
+  .board {gap:6px}
+  .card-face {border-radius:9px}
+  .container {padding:8px}
+  .scoreboard {gap:7px}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🐾 どうぶつ神経衰弱 🐾</h1>
+  <p>ふたりで対決！記憶力を試してみよう！</p>
+</header>
+
+<main class="container">
+
+  <section class="scoreboard">
+    <div class="player active" id="player0">
+      <div class="player-name">🐻 プレイヤー 1</div>
+      <div class="score" id="score0">0</div>
+      <div class="turn" id="turn0">▶ あなたの番！</div>
+    </div>
+    <div class="player" id="player1">
+      <div class="player-name">🐼 プレイヤー 2</div>
+      <div class="score" id="score1">0</div>
+      <div class="turn" id="turn1"></div>
+    </div>
+  </section>
+
+  <section class="info">
+    <div id="message">プレイヤー1からスタート！</div>
+    <div class="stats">
+      <span>残りペア：<b id="remaining">10</b></span>
+      <span>めくった回数：<b id="moves">0</b></span>
+    </div>
+  </section>
+
+  <section class="board" id="board" aria-label="神経衰弱のカード"></section>
+
+  <div class="controls">
+    <button class="control" onclick="restartGame()">🔄 新しく対戦</button>
+    <button class="control secondary" onclick="showRules()">📖 ルール</button>
+  </div>
+</main>
+
+<footer>ANIMAL MEMORY BATTLE © 2026</footer>
+
+<div class="overlay" id="resultOverlay">
+  <div class="result-box">
+    <div class="winner" id="winnerIcon">🏆</div>
+    <h2 id="winnerTitle">ゲーム終了！</h2>
+    <div class="result-score" id="finalScore"></div>
+    <button class="control" onclick="restartGame()">もう一度対戦！</button>
+  </div>
+</div>
+
+<div class="overlay" id="rulesOverlay">
+  <div class="result-box">
+    <h2>📖 ゲームのルール</h2>
+    <p style="line-height:2;text-align:left;font-size:14px">
+      ① 交互にカードを2枚めくります。<br>
+      ② 同じ動物なら1ペア獲得！<br>
+      ③ 正解した人は続けて挑戦できます。<br>
+      ④ 違う動物なら相手の番です。<br>
+      ⑤ 最後にペアを多く集めた人が勝ち！
+    </p>
+    <button class="control" onclick="closeRules()">閉じる</button>
+  </div>
+</div>
+
+<script>
+const animals = [
+  {name:"ねこ",emoji:"🐱"},
+  {name:"いぬ",emoji:"🐶"},
+  {name:"うさぎ",emoji:"🐰"},
+  {name:"くま",emoji:"🐻"},
+  {name:"パンダ",emoji:"🐼"},
+  {name:"きつね",emoji:"🦊"},
+  {name:"ライオン",emoji:"🦁"},
+  {name:"ぞう",emoji:"🐘"},
+  {name:"ペンギン",emoji:"🐧"},
+  {name:"コアラ",emoji:"🐨"}
+];
+
+let cards=[];
+let selected=[];
+let scores=[0,0];
+let currentPlayer=0;
+let moves=0;
+let lock=false;
+let remaining=10;
+let gameOver=false;
+
+function shuffle(array) {
+  const result=[...array];
+  for(let i=result.length-1;i>0;i--) {
+    const j=Math.floor(Math.random()*(i+1));
+    [result[i],result[j]]=[result[j],result[i]];
+  }
+  return result;
+}
+
+function restartGame() {
+  scores=[0,0];
+  selected=[];
+  currentPlayer=0;
+  moves=0;
+  lock=false;
+  remaining=10;
+  gameOver=false;
+
+  cards=shuffle([...animals,...animals]).map((animal,index)=>({
+    ...animal,
+    id:index,
+    flipped:false,
+    matched:false
+  }));
+
+  document.getElementById("resultOverlay").classList.remove("show");
+  document.getElementById("rulesOverlay").classList.remove("show");
+  renderBoard();
+  updateDisplay();
+  setMessage("プレイヤー1からスタート！");
+}
+
+function renderBoard() {
+  const board=document.getElementById("board");
+  board.innerHTML="";
+
+  cards.forEach(card=>{
+    const button=document.createElement("button");
+    button.className="card";
+    button.dataset.id=card.id;
+    button.setAttribute("aria-label","裏向きのカード");
+
+    button.innerHTML=`
+      <div class="card-inner">
+        <div class="card-face card-back">?</div>
+        <div class="card-face card-front">
+          ${card.emoji}
+          <small>${card.name}</small>
+        </div>
+      </div>`;
+
+    button.addEventListener("click",()=>flipCard(card.id));
+    board.appendChild(button);
+  });
+}
+
+function flipCard(id) {
+  if(lock || gameOver) return;
+
+  const card=cards.find(c=>c.id===id);
+  if(!card || card.flipped || card.matched) return;
+
+  card.flipped=true;
+  selected.push(card);
+  moves++;
+
+  updateCard(card);
+  updateDisplay();
+
+  if(selected.length===2) {
+    lock=true;
+    const [first,second]=selected;
+
+    if(first.emoji===second.emoji) {
+      setMessage("🎉 ペア成立！もう一度！");
+      setTimeout(()=>{
+        first.matched=true;
+        second.matched=true;
+        updateCard(first);
+        updateCard(second);
+
+        scores[currentPlayer]++;
+        remaining--;
+        selected=[];
+        lock=false;
+
+        updateDisplay();
+
+        if(remaining===0) {
+          endGame();
+        } else {
+          setMessage("正解！続けて挑戦しよう！");
+        }
+      },450);
+
+    } else {
+      setMessage("残念！次のプレイヤーに交代！");
+      setTimeout(()=>{
+        first.flipped=false;
+        second.flipped=false;
+        updateCard(first);
+        updateCard(second);
+        selected=[];
+        currentPlayer=1-currentPlayer;
+        lock=false;
+        updateDisplay();
+        setMessage(`プレイヤー${currentPlayer+1}の番です！`);
+      },1000);
+    }
+  }
+}
+
+function updateCard(card) {
+  const el=document.querySelector(`[data-id="${card.id}"]`);
+  if(!el)return;
+
+  el.classList.toggle("flipped",card.flipped||card.matched);
+  el.classList.toggle("matched",card.matched);
+  el.disabled=card.matched;
+  el.setAttribute("aria-label",card.matched?
+    `${card.name}、ペア成立`:
+    card.flipped?card.name:"裏向きのカード");
+}
+
+function updateDisplay() {
+  document.getElementById("score0").textContent=scores[0];
+  document.getElementById("score1").textContent=scores[1];
+  document.getElementById("remaining").textContent=remaining;
+  document.getElementById("moves").textContent=moves;
+
+  for(let i=0;i<2;i++) {
+    const player=document.getElementById("player"+i);
+    player.classList.toggle("active",currentPlayer===i&&!gameOver);
+    document.getElementById("turn"+i).textContent=
+      currentPlayer===i&&!gameOver?"▶ あなたの番！":"";
+  }
+}
+
+function setMessage(text) {
+  document.getElementById("message").textContent=text;
+}
+
+function endGame() {
+  gameOver=true;
+  updateDisplay();
+
+  let title,icon;
+
+  if(scores[0]>scores[1]) {
+    title="プレイヤー1の勝利！";
+    icon="🏆";
+  } else if(scores[1]>scores[0]) {
+    title="プレイヤー2の勝利！";
+    icon="🏆";
+  } else {
+    title="引き分け！";
+    icon="🤝";
+  }
+
+  document.getElementById("winnerTitle").textContent=title;
+  document.getElementById("winnerIcon").textContent=icon;
+  document.getElementById("finalScore").innerHTML=
+    `🐻 プレイヤー1：${scores[0]}点<br>
+     🐼 プレイヤー2：${scores[1]}点<br>
+     <small>合計 ${moves} 回めくりました！</small>`;
+
+  setMessage("ゲーム終了！");
+  setTimeout(()=>{
+    document.getElementById("resultOverlay").classList.add("show");
+  },500);
+}
+
+function showRules() {
+  document.getElementById("rulesOverlay").classList.add("show");
+}
+
+function closeRules() {
+  document.getElementById("rulesOverlay").classList.remove("show");
+}
+
+restartGame();
+</script>
+</body>
+</html>
